@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>リアルタイムマップ＋距離-速度グラフ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+#map { height: 60vh; width: 100%; }
+#chartContainer { height: 30vh; width: 100%; }
+</style>
+</head>
+<body>
+<h3>リアルタイム走行ログ</h3>
+<div id="map"></div>
+<div id="chartContainer"><canvas id="lapChart"></canvas></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+// Firebase初期化
+const firebaseConfig = { apiKey:"", authDomain:"", databaseURL:"", projectId:"", storageBucket:"", messagingSenderId:"", appId:"" };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Leafletマップ
+const map = L.map('map').setView([35.0, 135.0], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+
+// Chart.js距離-速度グラフ
+const ctx = document.getElementById('lapChart').getContext('2d');
+const lapChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{ label: '速度 [km/h]', data: [], borderColor: 'blue', fill: false, tension: 0.2 }] },
+    options: {
+        responsive: true,
+        scales: {
+            x: { title: { display: true, text: '距離 [m]' } },
+            y: { title: { display: true, text: '速度 [km/h]' } }
+        }
+    }
+});
+
+// Firebaseデータ取得（距離-速度）
+const logRef = db.ref('logs');
+logRef.on('child_added', snapshot => {
+    const data = snapshot.val();
+    const distance = data.distance;
+    const speed = data.speed;
+
+    // チャート更新
+    lapChart.data.labels.push(distance);
+    lapChart.data.datasets[0].data.push(speed);
+    lapChart.update();
+
+    // マップにマーカー表示（任意）
+    L.circleMarker([data.lat, data.lng], { radius: 4, color: 'red' }).addTo(map);
+});
+</script>
+</body>
+</html>
